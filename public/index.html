@@ -25,6 +25,7 @@ input:focus{border-color:var(--red);box-shadow:0 0 0 3px rgba(255,61,31,.3)}
 #out{display:none;margin-top:16px;text-align:center}
 #code{direction:ltr;display:flex;justify-content:center;gap:6px;flex-wrap:wrap}
 #code span{width:34px;height:46px;display:grid;place-items:center;font:800 24px Cairo;border-radius:10px;background:#000;border:1px solid var(--red);text-shadow:0 0 10px var(--red)}
+#qrimg{display:none;margin:0 auto 10px;width:230px;max-width:100%;border-radius:14px;background:#fff;padding:8px}
 #msg{margin-top:10px;font-size:14px;color:var(--mute);line-height:1.7}
 ol{padding-right:20px;margin-top:16px;color:var(--mute);font-size:14px;line-height:2}
 footer{text-align:center;margin-top:22px;font-size:13px;color:#ffd2c8}
@@ -35,7 +36,8 @@ footer{text-align:center;margin-top:22px;font-size:13px;color:#ffd2c8}
 <label for="num">رقم الواتساب مع كود الدولة</label>
 <input id="num" type="tel" inputmode="numeric" placeholder="201xxxxxxxxx" autocomplete="off">
 <button class="btn main" id="go">جيب كود الربط</button>
-<div id="out"><div id="code"></div>
+<button class="btn alt" id="qrbtn">ربط عن طريق QR</button>
+<div id="out"><img id="qrimg" alt="QR"><div id="code"></div>
 <button class="btn alt" id="copy" style="display:none">نسخ الكود</button>
 <p id="msg"></p></div>
 <ol><li>اكتب رقمك واضغط جيب كود الربط</li><li>افتح واتساب ثم الأجهزة المرتبطة</li><li>اختار الربط برقم الهاتف وادخل الكود</li><li>هيجيلك ملف الجلسة في خاص رقم البوت</li></ol>
@@ -47,7 +49,7 @@ footer{text-align:center;margin-top:22px;font-size:13px;color:#ffd2c8}
 <script>
 var API="/api/pair";
 var $=function(i){return document.getElementById(i)};
-function show(code,msg){$("out").style.display="block";var c=$("code");c.innerHTML="";
+function show(code,msg,qr){$("out").style.display="block";var c=$("code");c.innerHTML="";$("qrimg").style.display=qr?"block":"none";if(qr){$("qrimg").src=qr}
  if(code){code.split("").forEach(function(ch){var s=document.createElement("span");s.textContent=ch;c.appendChild(s)});$("copy").style.display="flex"}
  else{$("copy").style.display="none"}
  $("msg").textContent=msg||""}
@@ -60,4 +62,18 @@ $("go").onclick=async function(){
  catch(e){show("","السيرفر غير متصل حاليا")}
  $("go").disabled=false;$("go").textContent="جيب كود الربط"};
 $("copy").onclick=function(){var t=$("code").textContent;try{navigator.clipboard.writeText(t);$("copy").textContent="تم النسخ"}catch(e){}};
+var qrTimer=null;
+$("qrbtn").onclick=async function(){
+ clearInterval(qrTimer);
+ $("qrbtn").disabled=true;$("qrbtn").textContent="جاري التحميل...";
+ try{var r=await fetch("/api/qr");var d=await r.json();
+  if(d&&d.qr){show("","افتح واتساب ثم الأجهزة المرتبطة ثم ربط جهاز وامسح الـ QR",d.qr);pollQR(d.id)}
+  else{show("","تعذر إنشاء QR، حاول مرة أخرى")}}
+ catch(e){show("","السيرفر غير متصل حاليا")}
+ $("qrbtn").disabled=false;$("qrbtn").textContent="ربط عن طريق QR"};
+function pollQR(id){qrTimer=setInterval(async function(){
+ try{var d=await (await fetch("/api/qr/"+id)).json();
+  if(d.status==="linked"){clearInterval(qrTimer);show("","تم الربط! هيوصلك ملف الجلسة في الخاص")}
+  else if(d.status==="expired"||d.status==="failed"){clearInterval(qrTimer);show("","انتهت المهلة، اضغط ربط عن طريق QR مرة أخرى")}
+  else if(d.qr){show("","افتح واتساب ثم الأجهزة المرتبطة ثم ربط جهاز وامسح الـ QR",d.qr)}}catch(e){}},3000)}
 </script></body></html>
